@@ -5,3 +5,9 @@
       config:
         enabled: true
         aloneEveryMinutes: 45
+        guard:
+          enabled: true
+          freshTurns: 6
+        recall:
+          enabled: true
+          allSessions: true

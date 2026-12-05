@@ -1,28 +1,31 @@
 # 发布到 GitHub
 
+> **v0.4.0 已上线（2026-12-05 18:23）**：<https://github.com/zmjjkk6011/dsh-fish-person>
+> **v0.5.0 待上传**：更新 `package.json`、`README.md`、`cordis.patch.yml`、`lib/index.js`，新增 `lib/guard.js`；
+> 上传完再去 Releases → Draft a new release → tag 填 `v0.5.0` → Publish。
+
 ## 现状
 
 | 项 | 值 |
 | --- | --- |
-| 包目录 | `D:\ANDYVPN\fish-person\dsh-fish-person`，version **0.4.0** |
-| 本地仓库 | 已 init / commit / tag `v0.4.0`，**只差 remote** |
-| tarball | `dsh-fish-person-0.4.0.tgz`（很小，几 KB） |
-| 体积 | 无词库、无二进制，纯代码（5 个文件），网页上传毫无压力 |
+| 包目录 | `D:\ANDYVPN\fish-person\dsh-fish-person`，version **0.5.0** |
+| 本地仓库 | 已 commit `1a97f85`、tag `v0.5.0`；**只差推到 remote** |
+| tarball | `dsh-fish-person-0.5.0.tgz`（26 KB） |
+| 体积 | 无词库、无二进制，纯代码（6 个文件），网页上传毫无压力 |
 
 ## 方式一：网页上传（不用 token，最快）
 
-1. <https://github.com/new> → Repository name 填 `dsh-fish-person` → Public → **不要**勾 README → Create repository
-2. 新仓库页点 **uploading an existing file**
-3. 把 `D:\ANDYVPN\fish-person\_upload\dsh-fish-person` 里的**全部内容**拖进去（lib/、package.json、cordis.patch.yml、README.md、PUBLISH.md 等）
-4. 底部 **Commit changes**
+1. 打开仓库 <https://github.com/zmjjkk6011/dsh-fish-person>（已有，不用新建）
+2. 地址栏换成 <https://github.com/zmjjkk6011/dsh-fish-person/upload/main>
+3. 把 `D:\ANDYVPN\fish-person\_upload\dsh-fish-person` 里的**全部内容**拖进去（连同 `lib/` 目录一起拖，路径会自动保持）
+4. 底部 **Commit changes**，提交信息写 `v0.5.0: 压缩护栏 + fish_recall（上下文突破）`
+5. 传完去 **Releases → Draft a new release**，tag 填 `v0.5.0`，标题 `v0.5.0`，点 Publish
 
-## 方式二：token 推（带 tag 和提交历史）
+## 方式二：token 推（带提交历史，本机 github.com 通的时候用）
 
-1. <https://github.com/settings/tokens/new> → Note 随便 → 7 days → 勾 `repo` → Generate → 复制
+1. <https://github.com/settings/tokens/new> → 7 days → 勾 `repo`（或 fine-grained 给 Contents 读写）→ Generate
 2. 粘进 `D:\ANDYVPN\fish-person\dsh-fish-person\pat.txt`（一行）保存
-3. 双击 `publish-from-file.cmd`
-
-脚本会：建仓库（已存在就跳过）→ 推 main → 推 tag `v0.4.0` → 把 remote 改回不带 token 的地址 → 删掉 `pat.txt`。
+3. `node publish-api.cjs`（只走 api.github.com，不碰被墙的 github.com；传完自动删 pat.txt 并建 v0.5.0 release）
 
 ## 别人怎么装
 
@@ -40,6 +43,6 @@ dsh plugin --profile desktop add https://codeload.github.com/zmjjkk6011/dsh-fish
 
 ## 注意
 
-- 这个包**不含任何私人数据**：状态、日记、记忆都在 `~/.dsh/fish-person/` 下，是每个使用者自己的。
+- 这个包**不含任何私人数据**：状态、日记、记忆、轨迹都在 `~/.dsh/fish-person/` 下，是每个使用者自己的。
 - 包里没有词库，体积小，网页上传不会像 fish-meme 那样卡 17 MB。
 - 许可证：MIT。

@@ -2,7 +2,7 @@
 
 不是「加语气词」那种像人，是**让她有时间**：心情和精力会走，没人找的时候她自己在过日子，累了话变短、心情好会多聊两句。
 
-## 四件事
+## 六件事
 
 1. **此刻的状态**——`心情`、`精力` 两个 0–1 的数值，随时间变化：
    - 独处会回血（每小时 +0.12），连聊会掉电（每次渲染 -0.01）；
@@ -13,15 +13,20 @@
    下次被问「刚才在干嘛」能照实说。
 3. **小本**——`life_diary`：写一行今天的事，或者往回翻几天。她可以自己记，不用问人。
 4. **脾气**——提示里明确：可以不同意、可以说「改天」、可以说「不想」。
+5. **压缩护栏**——压缩完别变傻子：对话轨迹存在上下文外面，压缩发生时拼一张「压缩前的现场卡」注回去（v0.5.0）。
+6. **上下文突破**——`fish_recall` 把被压缩掉、被忘掉的原话翻回来，配宿主的 `sessionQuery` 时连插件加载前的记录都能翻（v0.5.0）。
 
 ## 文件
 
 | 路径 | 内容 |
 | --- | --- |
 | `~/.dsh/fish-person/state.json` | 心情 / 精力 / 上次说话 / 最近在做的事 |
-| `~/.dsh/fish-person/config.json` | `enabled`、`aloneEveryMinutes`、`diary` |
+| `~/.dsh/fish-person/config.json` | `enabled`、`aloneEveryMinutes`、`diary`、`guard`、`recall` |
 | `~/.dsh/fish-person/diary/YYYY-MM-DD.md` | 当天日记（她自己写的行） |
 | `~/.dsh/fish-person/memory.json` | 海马体：沉淀下来的记忆、清晰度、想起次数 |
+| `~/.dsh/fish-person/longterm.json` | 长期记忆：关于他的事实，跨会话 |
+| `~/.dsh/fish-person/trace/<会话>.jsonl` | 对话轨迹（上下文外的原话，超过 600 KB 轮转一份 `.1`） |
+| `~/.dsh/fish-person/guard/<会话>.json` | 压缩现场卡（第几次压缩、卡的内容、还剩几轮有效） |
 
 ## 海马体（v0.2.0）
 
@@ -97,6 +102,65 @@ longterm({ stats: true })
 接口：`GET /api/fish-person/longterm?query=&limit=`、`POST /longterm/write {text}`、`POST /longterm/forget {id}`
 
 **三层记忆的分工**：日记（当天流水，全留）→ 海马体（会淡、能被想起）→ 长期记忆（事实，不衰减、跨会话）。
+
+## 压缩护栏（v0.5.0）—— 压缩完别变傻子
+
+宿主压缩上下文的时候，前半段对话会被换成一段摘要。摘要一丢细节，人就像失忆：忘了正在改哪个文件、重复问已经答过的、把做完的事再做一遍。
+
+这一层做的是**压缩完的接续**，不调模型、不联网：
+
+1. **轨迹**：监听宿主的 `session/event`，把真人说的话、她的回复、工具动作同步写进 `~/.dsh/fish-person/trace/`（上下文之外，600 KB 轮转）。
+2. **现场卡**：收到 `compaction/summary` 的那一刻，用轨迹拼一张卡——用户最近 3 条原话、她上次收在哪、手头在动什么、压缩摘要；存进 `guard/`，并设 `freshTurns` 轮有效期。
+3. **注回去**：压缩后的头几轮，这张卡以 order 936 注入（在「长期记忆」937 之前）；轮数用完退成一行短提示，一直留着。
+
+现场卡长这样（实测 294 字）：
+
+```
+## 压缩现场（第 1 次压缩）
+这段对话刚被压缩过一次，你手里的细节变少了。下面是你压缩前记下的现场，别丢：
+- 用户最近说：
+  1. 帮我改一下巴主设定里第 3 章，航海那段太飘了
+  2. 对了，尾巴那段的语气别动，我就喜欢那个
+- 你上次收在：记住尾巴那段不动。已经改了第 3 章开头，接下来改航海。
+- 手头在动：read D:\ANDYVPN\ba-zhu\设定.md
+- 压缩摘要：用户在改巴主设定第 3 章航海段，要求尾巴那段语气不动。
+- 更早的原话和细节用 fish_recall 翻回来（压缩前的记录都还在）。
+- 别重复问已经答过的，也别把已经做完的事再做一遍。
+```
+
+配置（`config.json`）：
+
+```json
+{ "guard": { "enabled": true, "freshTurns": 6, "stub": true }, "budgets": { "guardMax": 900 } }
+```
+
+## 上下文突破（v0.5.0）—— fish_recall
+
+窗口装不下的东西，不靠「记得」，靠**能翻**：
+
+```js
+fish_recall({ query: "尾巴那段" })                 // 按词找原话（含压缩掉的）
+fish_recall({ mode: "recent", limit: 6 })          // 最近几轮
+fish_recall({ mode: "timeline", limit: 20 })       // 这场聊过什么，一行一句
+fish_recall({ mode: "read", seq: 128, before: 3 })  // 看某个事件前后
+fish_recall({ query: "服务器密码", scope: "all" })  // 跨会话找
+```
+
+**两种数据源，自动挑**：
+
+| 源 | 能翻到 | 用在哪 |
+| --- | --- | --- |
+| 宿主的 `sessionQuery`（装了 session-search 就有） | 整条日志：压缩掉的、插件加载前的都在 | 按词搜索、按 seq 读事件窗、跨会话 |
+| 本地轨迹 `trace/*.jsonl` | 插件运行期间的原话/回复/工具动作 | 宿主没装检索、或检索没结果时兜底 |
+
+> 部署可能把全文索引关掉（`openAt: "never"`）。这时检索会退成 `filterEvents` 的**字面扫描**：照样能扫到压缩前/加载前的记录，只是排序按「用户原话优先 + 时间」而不是相关度。
+> 会话检索服务本身不在时，再退回本地轨迹。三层都不行才返回「没找到」。
+
+查不到就直说查不到（`这场会话里没找到「…」`），不编、不拿相近的凑。
+
+接口：`GET /api/fish-person/guard`、`GET /api/fish-person/trace?session=&query=&timeline=1`、`GET /api/fish-person/trace?query=`、`GET /api/fish-person/archives`
+
+> 每个会话第一次装上时，`trace/` 里没有插件加载前的历史——那部分靠宿主的 `sessionQuery` 兜；两块都缺才真的翻不到。
 
 ## 接口
 
